@@ -92,7 +92,7 @@ void main() {
     expect(policy.canShowAppOpen(now), isFalse);
   });
 
-  test('app-open ad loaded after eligibility changes is disposed, not shown', () async {
+  test('app-open ad loaded after the user left is kept for their return', () async {
     final now = DateTime(2026, 11, 27, 10, 0);
     final policy = _eligiblePolicy(now);
     final ad = _FakeFullscreenAd();
@@ -110,8 +110,54 @@ void main() {
 
     expect(await future, isFalse);
     expect(ad.showCalls, 0);
-    expect(ad.disposeCalls, 1);
+    expect(ad.disposeCalls, 0);
     expect(policy.snapshot().lastAppOpenAt, isNull);
+
+    foreground = true;
+    expect(
+      await manager.showCachedIfAllowed(canShowNow: () => foreground),
+      isTrue,
+    );
+    expect(ad.showCalls, 1);
+    expect(policy.canShowAppOpen(now), isFalse);
+  });
+
+  testWidgets('slow app-open ad is kept, expires, and is cleared for Pro', (
+    tester,
+  ) async {
+    var now = DateTime(2026, 11, 27, 10, 0);
+    final policy = _eligiblePolicy(now);
+    var pending = Completer<FullscreenAdHandle?>();
+    final manager = WorkingAppOpenAdManager(
+      policy: policy,
+      now: () => now,
+      loadAd: () => pending.future,
+    );
+    Future<_FakeFullscreenAd> loadSlowly({bool clear = false}) async {
+      pending = Completer<FullscreenAdHandle?>();
+      final result = manager.loadAndShowIfAllowed(canShowNow: () => true);
+      await tester.pump(policy.appOpenLoadTimeout);
+      expect(await result, isFalse);
+      if (clear) manager.clear();
+      final ad = _FakeFullscreenAd();
+      pending.complete(ad);
+      await tester.pump();
+      expect(ad.showCalls, 0);
+      return ad;
+    }
+
+    final expired = await loadSlowly();
+    now = now.add(WorkingAppOpenAdManager.maxAge);
+    expect(await manager.showCachedIfAllowed(canShowNow: () => true), isFalse);
+    expect(expired.disposeCalls, 1);
+
+    final duringPro = await loadSlowly(clear: true);
+    expect(duringPro.disposeCalls, 1);
+
+    final kept = await loadSlowly();
+    expect(await manager.showCachedIfAllowed(canShowNow: () => true), isTrue);
+    expect(kept.showCalls, 1);
+    manager.dispose();
   });
 
   testWidgets('interstitial only loads when eligible, calls show(), and retries on failure', (

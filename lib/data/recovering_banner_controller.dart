@@ -35,9 +35,12 @@ class RecoveringBannerController extends BannerAdController {
   @override
   bool get shouldShow => _ready && policy.canShowBanner();
 
+  /// Requests a banner only while a [BannerAdWidget] is mounted to show it.
+  /// The widget calls this again when it mounts.
   @override
   void load() {
     if (_disposed ||
+        !hasListeners ||
         !isForeground() ||
         !policy.canShowBanner() ||
         _banner != null ||

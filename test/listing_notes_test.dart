@@ -121,7 +121,9 @@ void main() {
         },
       ),
     );
-    await ListingStore(database: old).mergeFeed([record(url)]);
+    await ListingStore(
+      database: old,
+    ).mergeFeed([record(url)], pruneBefore: DateTime(2026, 10));
     await ListingStore(database: old).setSaved(url, true);
     await old.close();
 

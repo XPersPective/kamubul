@@ -145,7 +145,10 @@ Future<void> main() async {
     sessionCounted: sessionCounted,
     initialSubscriptionCheck: subscriptionCheck,
   );
-  AppLifecycleListener(onResume: coordinator.onResume);
+  AppLifecycleListener(
+    onHide: coordinator.onHide,
+    onResume: coordinator.onResume,
+  );
   WidgetsBinding.instance.addObserver(SettingsLifecycleObserver(store));
   unawaited(registerBackgroundAlerts());
   await initPush(store);

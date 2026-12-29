@@ -40,8 +40,8 @@ final class _FakeBanner extends BannerAd {
 }
 
 void main() {
-  test('isAppForeground treats cold-start null and resumed as foreground', () {
-    expect(isAppForeground(null), isTrue);
+  test('isAppForeground accepts only the resumed state', () {
+    expect(isAppForeground(null), isFalse);
     expect(isAppForeground(AppLifecycleState.resumed), isTrue);
     expect(isAppForeground(AppLifecycleState.inactive), isFalse);
     expect(isAppForeground(AppLifecycleState.hidden), isFalse);
@@ -50,7 +50,7 @@ void main() {
   });
 
   testWidgets(
-    'cold start with null lifecycleState starts ads immediately after first frame',
+    'unknown lifecycle requests no ads; the first resume starts them',
     (tester) async {
       final now = DateTime(2026, 11, 27, 12, 0);
       final store = SettingsStore()
@@ -120,8 +120,15 @@ void main() {
         now: () => now,
       );
 
+      banner.addListener(() {});
       coordinator.start(trialSynced: true, sessionCounted: sessionCounted);
       coordinator.onFirstFrameReady();
+      await tester.pump();
+      expect(consentCalls, 0);
+      expect(banners, isEmpty);
+
+      lifecycle = AppLifecycleState.resumed;
+      coordinator.onResume();
       await tester.pump();
       await tester.pump();
 
@@ -214,6 +221,7 @@ void main() {
       );
 
       // Cold start: store unavailable -> cached Pro stays, no ads yet.
+      banner.addListener(() {});
       coordinator.start(trialSynced: true, sessionCounted: sessionCounted);
       coordinator.onFirstFrameReady();
       await tester.pump();
@@ -310,6 +318,7 @@ void main() {
         paidProRecheckInterval: const Duration(seconds: 30),
       );
 
+      banner.addListener(() {});
       coordinator.start(trialSynced: true, sessionCounted: sessionCounted);
       coordinator.onFirstFrameReady();
       await tester.pump();
@@ -399,6 +408,7 @@ void main() {
         now: () => now,
       );
 
+      banner.addListener(() {});
       coordinator.start(trialSynced: true, sessionCounted: sessionCounted);
       coordinator.onFirstFrameReady();
       await tester.pump();
@@ -490,6 +500,7 @@ void main() {
         consentRetryDelay: const Duration(seconds: 60),
       );
 
+      banner.addListener(() {});
       coordinator.start(trialSynced: true, sessionCounted: sessionCounted);
       coordinator.onFirstFrameReady();
       await tester.pump();

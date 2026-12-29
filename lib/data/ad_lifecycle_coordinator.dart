@@ -9,11 +9,11 @@ import '../ads_state.dart';
 import 'fullscreen_ad_controllers.dart';
 import 'recovering_banner_controller.dart';
 
-/// In Flutter, [AppLifecycleState] is `null` before the first platform
-/// transition on a cold foreground launch. Only explicit background/inactive
-/// states block foreground ad work.
+/// Only an explicit resumed state counts as on screen. An unknown (`null`)
+/// state is not evidence that anybody can see an ad; the first transition to
+/// resumed calls [AdLifecycleCoordinator.onResume], which starts ads then.
 bool isAppForeground(AppLifecycleState? state) =>
-    state == null || state == AppLifecycleState.resumed;
+    state == AppLifecycleState.resumed;
 
 /// Coordinates trial verification, subscription expiry re-checks, temporary Pro
 /// expiry, UMP/ATT consent recovery, and ad startup across the app lifecycle.
@@ -39,6 +39,7 @@ class AdLifecycleCoordinator {
     this.subscriptionRetryDelay = const Duration(seconds: 15),
     this.paidProRecheckInterval = const Duration(seconds: 30),
     this.freeRecheckInterval = const Duration(seconds: 30),
+    this.appOpenMinAway = const Duration(seconds: 30),
   }) : _now = now ?? DateTime.now;
 
   final SettingsStore store;
@@ -61,6 +62,11 @@ class AdLifecycleCoordinator {
   final Duration subscriptionRetryDelay;
   final Duration paidProRecheckInterval;
   final Duration freeRecheckInterval;
+
+  /// Shorter absences (permission sheets, a quick glance elsewhere) are not a
+  /// new opening of the app.
+  final Duration appOpenMinAway;
+  DateTime? _hiddenAt;
 
   bool _trialSynced = false;
   bool _sessionCounted = false;
@@ -122,20 +128,37 @@ class AdLifecycleCoordinator {
     startAdsIfEligible();
   }
 
+  void onHide() => _hiddenAt = _now();
+
   void onResume() {
     if (_disposed) return;
+    final hiddenAt = _hiddenAt;
+    _hiddenAt = null;
     if (!_trialSynced) {
       unawaited(_retryTrialNow());
     }
     _maybeReverifySubscription();
     _refreshAdsForPro();
+    if (_adsStarted &&
+        hiddenAt != null &&
+        _now().difference(hiddenAt) >= appOpenMinAway) {
+      unawaited(
+        appOpen.showCachedIfAllowed(
+          canShowNow: _canShowAppOpenNow,
+          onShown: saveAdState,
+        ),
+      );
+    }
   }
+
+  bool _canShowAppOpenNow() => !_disposed && isForeground() && canUseAds();
 
   void onPrivacyConsentChanged(bool allowed) {
     if (_disposed) return;
     policy.setSdkReady(allowed);
     if (!allowed) {
       banner.onPolicyChanged();
+      appOpen.clear();
       interstitial.clear();
       rewarded.clear();
     } else if (canUseAds()) {
@@ -209,6 +232,7 @@ class AdLifecycleCoordinator {
       _consentRetryTimer?.cancel();
       _consentRetryTimer = null;
       banner.onProChanged();
+      appOpen.clear();
       interstitial.clear();
       rewarded.clear();
     } else {
@@ -256,7 +280,7 @@ class AdLifecycleCoordinator {
     unawaited(interstitial.preloadIfEligible());
     if (isForeground() && policy.canShowAppOpen(_now())) {
       await appOpen.loadAndShowIfAllowed(
-        canShowNow: () => !_disposed && isForeground() && canUseAds(),
+        canShowNow: _canShowAppOpenNow,
         onShown: saveAdState,
       );
     }

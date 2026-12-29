@@ -141,6 +141,12 @@ class WorkingAppOpenAdManager {
   final Future<FullscreenAdHandle?> Function() _loadAd;
   final DateTime Function() _now;
 
+  /// AdMob app-open ads expire four hours after loading.
+  static const maxAge = Duration(hours: 4);
+
+  FullscreenAdHandle? _cached;
+  DateTime? _cachedAt;
+  int _generation = 0;
   bool _running = false;
   bool _disposed = false;
 
@@ -169,6 +175,9 @@ class WorkingAppOpenAdManager {
     return completer.future;
   }
 
+  /// Shows an ad at a cold start if one arrives within the policy timeout. A
+  /// slower ad is never shown late over the user's work: it is kept for the
+  /// next time they return to the app ([showCachedIfAllowed]).
   Future<bool> loadAndShowIfAllowed({
     required bool Function() canShowNow,
     VoidCallback? onShown,
@@ -177,43 +186,102 @@ class WorkingAppOpenAdManager {
     final start = _now();
     if (!canShowNow() || !policy.canShowAppOpen(start)) return false;
     _running = true;
+    final gen = _generation;
     try {
-      FullscreenAdHandle? ad;
       var timedOut = false;
+      final FullscreenAdHandle? ad;
       try {
-        ad = await Future<FullscreenAdHandle?>.value(_loadAd()).timeout(
-          policy.appOpenLoadTimeout,
-          onTimeout: () {
-            timedOut = true;
-            return null;
-          },
-        );
+        ad = await _loadAd()
+            .then((loaded) {
+              if (loaded != null && timedOut) _keep(loaded, gen);
+              return loaded;
+            })
+            .timeout(
+              policy.appOpenLoadTimeout,
+              onTimeout: () {
+                timedOut = true;
+                return null;
+              },
+            );
       } on Object {
         return false;
       }
       if (ad == null) return false;
       final now = _now();
       if (_disposed ||
-          timedOut ||
+          gen != _generation ||
           now.difference(start) > policy.appOpenLoadTimeout ||
           !canShowNow() ||
           !policy.canShowAppOpen(now)) {
-        await ad.dispose();
+        _keep(ad, gen);
         return false;
       }
-      final didShow = await ad.show();
-      if (didShow) {
-        policy.recordFullscreen(_now(), isAppOpen: true);
-        onShown?.call();
-      }
-      return didShow;
+      return await _show(ad, onShown);
     } finally {
       _running = false;
     }
   }
 
+  /// Shows an ad kept by an earlier slow load. Never requests a new one.
+  Future<bool> showCachedIfAllowed({
+    required bool Function() canShowNow,
+    VoidCallback? onShown,
+  }) async {
+    if (_disposed || _running) return false;
+    final ad = _cached;
+    final cachedAt = _cachedAt;
+    if (ad == null || cachedAt == null) return false;
+    final now = _now();
+    if (now.difference(cachedAt) >= maxAge) {
+      _dropCached();
+      return false;
+    }
+    if (!canShowNow() || !policy.canShowAppOpen(now)) return false;
+    _cached = null;
+    _cachedAt = null;
+    _running = true;
+    try {
+      return await _show(ad, onShown);
+    } finally {
+      _running = false;
+    }
+  }
+
+  Future<bool> _show(FullscreenAdHandle ad, VoidCallback? onShown) async {
+    final didShow = await ad.show();
+    if (didShow) {
+      policy.recordFullscreen(_now(), isAppOpen: true);
+      onShown?.call();
+    }
+    return didShow;
+  }
+
+  void _keep(FullscreenAdHandle ad, int generation) {
+    if (_disposed || generation != _generation) {
+      unawaited(ad.dispose());
+      return;
+    }
+    _dropCached();
+    _cached = ad;
+    _cachedAt = _now();
+  }
+
+  void _dropCached() {
+    final ad = _cached;
+    _cached = null;
+    _cachedAt = null;
+    if (ad != null) unawaited(ad.dispose());
+  }
+
+  /// Discards kept and in-flight ads (Pro activated or consent withdrawn).
+  void clear() {
+    _generation++;
+    _dropCached();
+  }
+
   void dispose() {
     _disposed = true;
+    clear();
   }
 }
 

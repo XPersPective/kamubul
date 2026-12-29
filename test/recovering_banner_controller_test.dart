@@ -47,7 +47,7 @@ void main() {
         banners.add(banner);
         return banner;
       },
-    );
+    )..addListener(() {});
   });
 
   tearDown(() => controller.dispose());
@@ -73,6 +73,25 @@ void main() {
     banners.last.succeed();
     expect(controller.ad, same(banners.last));
     expect(controller.shouldShow, isTrue);
+  });
+
+  test('no banner is requested until a widget can show it', () {
+    final loose = RecoveringBannerController(
+      policy: policy,
+      isForeground: () => true,
+      createBanner: (listener) {
+        final banner = _TestBanner(listener);
+        banners.add(banner);
+        return banner;
+      },
+    );
+    loose.load();
+    expect(banners, isEmpty);
+    loose
+      ..addListener(() {})
+      ..load();
+    expect(banners, hasLength(1));
+    loose.dispose();
   });
 
   testWidgets('an inactive app does not retry until it is foreground', (
