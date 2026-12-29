@@ -2,12 +2,12 @@
 
 Tek kaynak: her yayından sonra bu dosya güncellenir. Ortak sürüm numarası `pubspec.yaml` (`version: x.y.z+build`); Android versionCode = build, iOS build numarası CI'da `100 + run_number`.
 
-## Güncel durum (27.11.2026)
+## Güncel durum (29.12.2026)
 
 | Platform | Sürüm | Mağaza durumu | Not |
 |---|---|---|---|
-| Android (Google Play) | 1.2.8 (23) | Üretim kanalı, `completed` | Edit `06324903882028974132`, AAB SHA-256 `af1abc93974c3003ea8de2d78913186ddde8b2f770f85aa522a1b53f7fe01aea`; 1.2.7 reklam/Pro düzeltmeleri + zarif yorum/puan istemi + 30 sn ön plan Pro yenileme + Asistan odaklı sürüm notu |
-| iOS (App Store) | 1.2.6 (build 118) yayında / 1.2.8 (build 121) incelemede | `READY_FOR_SALE` / `Waiting for Review` | 1.2.8 (`run 45972927890`, build `121`, `IOS_PRO=true`, üretim AdMob kimlikleri + `appStoreId: 6826592263` + zarif yorum/puan istemi) otomatik yayın seçeneğiyle App Review'a gönderildi |
+| Android (Google Play) | 1.2.9 (24) | Üretim kanalı, `completed` | Edit `17893167213330494248`, AAB SHA-256 `ac3c50662198e77bccd4deae1f1b421b11b8c5723d0c0a617753f1045828164c`; reklamlar yalnız ekrandayken istenir, geç gelen açılış reklamı saklanır (PB-051) |
+| iOS (App Store) | 1.2.8 (build 121) yayında / 1.2.9 (build 123) incelemede | `READY_FOR_SALE` / `WAITING_FOR_REVIEW` | Run `52577385435`, `IOS_PRO=true`, `processing_only=true`; otomatik yayın. Satın alma akışı bu sürümde yeniden denenmedi |
 | Worker (Cloudflare) | `05370b45` | Canlı, %100 | EVREN / `qwen3.8-flash-next`; `/privacy/` 24 saat deneme güncellemesi (304/304 Worker testi geçti) |
 | Site (GitHub Pages) | `site/` | https://xperspective.github.io/kamubul/ | Tanıtım, güncel iOS reklam/StoreKit gizlilik politikası, `app-ads.txt` doğrulandı, destek (Türkçe) |
 
@@ -53,3 +53,5 @@ Tek kaynak: her yayından sonra bu dosya güncellenir. Ortak sürüm numarası `
 
 - 2026-11-09: iOS `1.2.5 (112)` (`IOS_PRO=true`, üretim AdMob kimlikleri `--require-production` ile doğrulandı), abonelik grubu `22513026` ve `kamubul_pro_monthly` (`6826881201`, yalnız Türkiye) App Review'a gönderildi (`Waiting for Review`). App Privacy: Device ID/Coarse Location/Product Interaction/Advertising Data takip için, Purchase History uygulama işlevi için, tanılama türleri takipsiz yayınlandı.
 - 2026-11-27: Android `1.2.7 (22)` ve ardından `1.2.8 (23)` (commit `f276789`, AAB SHA-256 `af1abc93974c3003ea8de2d78913186ddde8b2f770f85aa522a1b53f7fe01aea`) Google Play üretim kanalına yüklendi ve doğrulandı (`edit 06324903882028974132`, `completed`). iOS `1.2.8 (121)` (`run 45972927890`, `IOS_PRO=true`, üretim AdMob kimlikleri + iOS `appStoreId` düzeltmesi + zarif yorum/puan istemi) App Store Connect'te `1.2.7` yerine bağlanıp otomatik yayınla App Review'a gönderildi (`Waiting for Review`, Asistan odaklı sürüm notu ve `24 saat` açıklama). AdMob GDPR yayınlı mesajına KamuBul Android/iOS eklendi; Cloudflare Worker (`05370b45`) `/privacy/` ve GitHub Pages `site/` `24 saat` ile güncellendi.
+- 2026-12-29: Android `1.2.9 (24)` (commit `fc666a2`, dal `fix/ads-visible-delivery`, run `52571642029`) Google Play üretim kanalına yüklendi ve geri okundu. Gerçek cihazda reklam gösterimi doğrulanmadı; AdMob gösterim oranı izlenecek.
+- 2026-12-29: iOS `1.2.9 (123)` App Review'a gönderildi (gönderim `ffb4b314-a6da-4da8-ad4c-10b01debd846`, otomatik yayın).
